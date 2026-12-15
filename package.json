@@ -1,0 +1,21 @@
+{
+  "name": "fancy-ha-dashboard",
+  "version": "1.0.0",
+  "description": "Mobiles Node.js-Dashboard für Home Assistant: evcc, PV, Autos, Parteien-Verbrauch, Wasser, Heizung und Boiler",
+  "main": "server.js",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "mock": "node test/mock-ha.js",
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

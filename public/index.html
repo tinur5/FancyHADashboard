@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6efe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1e1a24" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Haus">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>Haus Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">🏠</span><h1 id="title">Haus Dashboard</h1></div>
+    <div class="live"><span id="dot" class="dot"></span><span id="clock"></span></div>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav class="tabs" id="tabs">
+    <a href="#home" data-v="home"><i>🏡</i><span>Übersicht</span></a>
+    <a href="#energy" data-v="energy"><i>☀️</i><span>Energie</span></a>
+    <a href="#cars" data-v="cars"><i>🚗</i><span>Autos</span></a>
+    <a href="#usage" data-v="usage"><i>💧</i><span>Verbrauch</span></a>
+    <a href="#tech" data-v="tech"><i>🔥</i><span>Technik</span></a>
+  </nav>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-bg" data-close></div>
+    <div class="sheet-card">
+      <div class="grab" data-close></div>
+      <div class="sheet-head"><div><div id="sh-title" class="sh-title"></div><div id="sh-val" class="sh-val"></div></div><button class="x" data-close aria-label="Schliessen">✕</button></div>
+      <div class="range" id="sh-range">
+        <button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="72">3 Tage</button><button data-h="168">7 Tage</button>
+      </div>
+      <div id="sh-chart" class="chartbox"></div>
+      <div id="sh-stats" class="stats"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
