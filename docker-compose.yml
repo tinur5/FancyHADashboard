@@ -1,8 +1,8 @@
 services:
   dashboard:
-    image: ghcr.io/tinur5/fancyhadashboard:latest
-    # alternativ lokal bauen: build: .
-    restart: unless-stopped
-    env_file: .env
-    ports:
-      - "3000:3000"
+ alternativ lokal bauen: build: .image: ghcr.io/tinur5/fancyhadashboard:latest
+ alternativ lokal bauen: build: .# alternativ lokal bauen: build: .
+ alternativ lokal bauen: build: .restart: unless-stopped
+ alternativ lokal bauen: build: .env_file: fancy_ha_dashboard/.env
+ alternativ lokal bauen: build: .ports:
+ alternativ lokal bauen: build: .  - "3000:3000"

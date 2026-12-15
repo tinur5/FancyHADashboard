@@ -6,8 +6,10 @@ const crypto = require('crypto');
 const WebSocket = require('ws');
 const config = require('./config');
 
-const HA_URL = (process.env.HA_URL || 'http://homeassistant.local:8123').replace(/\/+$/, '');
-const HA_TOKEN = process.env.HA_TOKEN || '';
+// Als Home-Assistant-App: Zugriff über den Supervisor-Proxy, kein Token nötig
+const ADDON = Boolean(process.env.SUPERVISOR_TOKEN) && !process.env.HA_TOKEN;
+const HA_URL = (ADDON ? 'http://supervisor/core' : (process.env.HA_URL || 'http://homeassistant.local:8123')).replace(/\/+$/, '');
+const HA_TOKEN = ADDON ? process.env.SUPERVISOR_TOKEN : (process.env.HA_TOKEN || '');
 const PORT = Number(process.env.PORT) || 3000;
 const DASH_USER = process.env.DASH_USER || '';
 const DASH_PASS = process.env.DASH_PASS || '';
@@ -181,7 +183,7 @@ function connectHA() {
     console.error('[ha] HA_TOKEN ist nicht gesetzt – siehe README');
     return;
   }
-  const url = HA_URL.replace(/^http/, 'ws') + '/api/websocket';
+  const url = HA_URL.replace(/^http/, 'ws') + (ADDON ? '/websocket' : '/api/websocket');
   console.log('[ha] verbinde', url);
   const ws = new WebSocket(url);
   wsConn = ws;

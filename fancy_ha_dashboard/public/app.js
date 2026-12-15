@@ -159,7 +159,7 @@ async function loadSheet() {
   $('#sh-chart').innerHTML = '<div class="empty">Lade …</div>'; $('#sh-stats').innerHTML = '';
   document.querySelectorAll('#sh-range button').forEach((b) => b.classList.toggle('on', Number(b.dataset.h) === sheet.hours));
   try {
-    const r = await fetch(`/api/series?id=${encodeURIComponent(sheet.id)}&hours=${sheet.hours}`);
+    const r = await fetch(`api/series?id=${encodeURIComponent(sheet.id)}&hours=${sheet.hours}`);
     const d = await r.json();
     const pts = d[sheet.id] || [];
     const vals = pts.map((p) => p.v).filter((v) => v != null);
@@ -377,12 +377,12 @@ function render() {
 
 /* ---------------- Daten ---------------- */
 async function loadCycles() {
-  try { cycles = await (await fetch('/api/cycles')).json(); if (view === 'tech') render(); } catch { /* ignore */ }
+  try { cycles = await (await fetch('api/cycles')).json(); if (view === 'tech') render(); } catch { /* ignore */ }
 }
 async function loadEnergy() {
   if (!S) return;
   const ids = [S.site.pv.id, S.site.grid.id, S.site.home.id];
-  try { energySeries = await (await fetch(`/api/series?id=${ids.join(',')}&hours=${energyHours}`)).json(); if (view === 'energy') render(); } catch { /* ignore */ }
+  try { energySeries = await (await fetch(`api/series?id=${ids.join(',')}&hours=${energyHours}`)).json(); if (view === 'energy') render(); } catch { /* ignore */ }
 }
 function onView() {
   if (view === 'tech') loadCycles();
@@ -390,7 +390,7 @@ function onView() {
   window.scrollTo(0, 0);
 }
 function connect() {
-  const es = new EventSource('/api/stream');
+  const es = new EventSource('api/stream');
   es.onmessage = (m) => { S = JSON.parse(m.data); render(); };
   es.onerror = () => { $('#dot').className = 'dot'; };
 }

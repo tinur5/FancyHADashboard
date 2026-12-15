@@ -9,34 +9,32 @@ Mobiles, interaktives Node.js-Dashboard für Home Assistant (nur Lesezugriff):
 - Jeden Wert antippen: Verlauf (6 h bis 7 Tage) mit Min/Ø/Max
 - Responsive, Hell/Dunkel automatisch, als App auf den Homescreen legbar
 
-## Start
+## Installation als Home-Assistant-App (empfohlen)
+
+1. Home Assistant > Einstellungen > Apps (Add-ons) > App-Store > Menü (⋮) > **Repositories**
+2. `https://github.com/tinur5/FancyHADashboard` hinzufügen
+3. **Fancy HA Dashboard** installieren und starten
+4. Es erscheint ein Eintrag **Haus** in der Seitenleiste (auch in der Companion-App). Kein Token nötig, der Zugriff läuft über den Supervisor.
+
+## Als Dashboard-Ansicht einbetten (Docker ausserhalb von HA)
 
 ```bash
-cp .env.example .env     # HA_URL und HA_TOKEN eintragen
-npm install
-npm start                # http://localhost:3000
+cp fancy_ha_dashboard/.env.example fancy_ha_dashboard/.env   # HA_URL und HA_TOKEN eintragen
+docker compose up -d                                         # Port 3000
 ```
 
-Token: Home Assistant > Profil > Sicherheit > Langlebige Zugriffstokens.
-
-### Docker
-
-```bash
-docker compose up -d     # Image aus ghcr.io/tinur5/fancyhadashboard (baut GitHub Actions)
-```
-
-Der Server muss Home Assistant erreichen. Er läuft am besten im Heimnetz (NAS, Raspberry Pi, HA-Host).
-GitHub Pages kann Node nicht ausführen. Für Zugriff von unterwegs: VPN (z. B. WireGuard/Tailscale) oder Reverse-Proxy,
-dann `DASH_USER`/`DASH_PASS` setzen.
+Dann in HA ein Dashboard mit Ansicht im Panel-Modus und einer Webseiten-Karte auf `http://<server>:3000` anlegen
+(Dashboard über HTTPS: Dashboard ebenfalls über HTTP aufrufen oder den Server hinter einen HTTPS-Proxy stellen).
 
 ## Anpassen
 
-Alle Entitäten stehen in `config.js`. Nicht vorhandene Entitäten erscheinen als «–».
+Alle Entitäten stehen in `fancy_ha_dashboard/config.js`. Nicht vorhandene Entitäten erscheinen als «–».
 Die Zyklen-Erkennung steht unter `cycles`: Boiler = Verdichter oder Heizstab «on», Heizung = Modulation > 0.
 
 ## Entwickeln ohne Home Assistant
 
 ```bash
+cd fancy_ha_dashboard && npm install
 npm run mock             # Simulator auf :8123, Token "test"
 HA_URL=http://localhost:8123 HA_TOKEN=test npm start
 npm test
