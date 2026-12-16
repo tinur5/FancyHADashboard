@@ -1,5 +1,7 @@
 # FancyHADashboard
 
+<img src="docs/social-preview.png" alt="Fancy HA Dashboard" width="640">
+
 Mobiles, interaktives Node.js-Dashboard für Home Assistant (nur Lesezugriff):
 
 - **Energie**: evcc-Energiefluss (Solar, Netz, Batterie, Haus), 24-h-Verlauf, 16 Dachtemperaturen, Wechselrichter

@@ -1,5 +1,5 @@
 name: Fancy HA Dashboard
-version: "1.0.0"
+version: "1.0.1"
 slug: fancy_ha_dashboard
 description: Mobiles Dashboard für evcc, PV, Autos, Verbrauch pro Partei, Heizung und Boiler
 url: https://github.com/tinur5/FancyHADashboard
