@@ -6,6 +6,7 @@ const LOC = 'de-CH';
 
 let S = null;              // letzter Snapshot
 let cycles = null;         // Zyklen der letzten 24 h
+let runs = null;           // letzte Starts der Heizung
 let energySeries = null;   // Verlauf PV / Netz / Haus
 let energyHours = 24;
 const energyOn = { pv: true, grid: true, home: true };
@@ -31,7 +32,8 @@ const UNIT = { W: W, '°C': T, '%': P, L: L };
 const pretty = (s) => (s ? esc(String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '–');
 const STATUS = {
   switched_off: 'Aus', normal_heating: 'Heizbetrieb', normal_operation: 'Normalbetrieb', standby: 'Bereit',
-  reduced_heating: 'Absenkbetrieb', weather_compensated: 'Witterungsgeführt', no_error: 'Kein Fehler',
+  reduced_heating: 'Absenkbetrieb', heating_mode: 'Heizbetrieb', condenser_pump_lead_time: 'Pumpenvorlauf',
+  stage_2_delay: 'Wartet auf Stufe 2', lock: 'Gesperrt', preferred_operation: 'Vorzugsbetrieb', weather_compensated: 'Witterungsgeführt', no_error: 'Kein Fehler',
 };
 const stat = (s) => (s ? esc(STATUS[s] || String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '–');
 const MODE = { pv: 'Solar', minpv: 'Min+Solar', now: 'Schnell', off: 'Aus', smart: 'Smart' };
@@ -261,8 +263,6 @@ function viewEnergy(s) {
 
 function viewCars(s) {
   const b = s.cars.map((c) => [`car-${c.id}`, 'card', `<h2>${esc(c.name)}</h2>${carCard(c, false)}`]);
-  const loads = [...s.boilers.map((x) => ({ n: x.name, on: x.evccCharging, p: x.power, sol: x.solar })), { n: 'Wärmepumpe (evcc)', on: s.heating.evccCharging, p: s.heating.modulation, sol: null, mod: true }];
-  b.push(['loads', 'card', `<h2>Weitere evcc-Verbraucher</h2>${loads.map((l) => `<div class="row"><div class="grow"><div class="t">${esc(l.n)}</div><div class="s">${l.sol != null ? 'Solar-Anteil ' + P(l.sol) : '&nbsp;'}</div></div><span class="chip ${l.on ? 'on' : 'mute'}">${l.on ? 'evcc lädt' : 'inaktiv'}</span></div>`).join('')}`]);
   return b;
 }
 
@@ -294,6 +294,36 @@ function viewUsage(s) {
   return b;
 }
 
+function loadsCard(s) {
+  const loads = [...s.boilers.map((x) => ({ n: x.name, on: x.evccCharging, sol: x.solar })), { n: 'Wärmepumpe', on: s.heating.evccCharging, sol: null }];
+  return ['loads', 'card', `<h2>Warmwasser & Heizung über evcc</h2>${loads.map((l) => `<div class="row"><div class="grow"><div class="t">${esc(l.n)}</div><div class="s">${l.sol != null ? 'Solar-Anteil ' + P(l.sol) : '&nbsp;'}</div></div><span class="chip ${l.on ? 'on' : 'mute'}">${l.on ? 'evcc aktiv' : 'inaktiv'}</span></div>`).join('')}`];
+}
+
+/* Erklärt in Klartext, warum die Wärmepumpe läuft oder nicht */
+function heatingReason(h) {
+  const mod = nv(h.modulation); const top = nv(h.bufferTop); const soll = nv(h.bufferTarget);
+  const known = top != null && soll != null;
+  const buf = known ? `Puffer oben ${T(top)}, Soll ${T(soll)}.` : '';
+  const pv = h.smartGrid === 'preferred_operation' ? ' evcc fordert wegen PV-Überschuss Vorzugsbetrieb an.' : '';
+  if (h.error && !['no_error', 'unknown', 'unavailable'].includes(h.error)) return ['Störung', `Die Hoval meldet: ${h.error}`];
+  if (h.smartGrid === 'locked' && !(mod > 0)) return ['Läuft nicht: gesperrt', `Über Smart Grid gesperrt. ${buf}`];
+  if (h.status === 'lock') return ['Läuft nicht: gesperrt', `Die Hoval hat den Wärmeerzeuger gerade gesperrt. ${buf}`];
+  if (h.status === 'condenser_pump_lead_time') return ['Startet gleich', `Die Pumpe läuft vor, danach startet der Verdichter. ${buf}${pv}`];
+  if (h.status === 'stage_2_delay') return ['Läuft auf Stufe 1', `Stufe 2 kommt erst nach einer Wartezeit dazu. ${buf}${pv}`];
+  if (mod > 0) return [`Läuft mit ${P(mod)}`, `${known && top < soll ? 'Der Puffer ist unter Soll und wird geladen.' : 'Der Puffer wird geladen, bis die Hoval abschaltet.'} ${buf}${pv}`];
+  if (mod == null) return ['Keine Daten', 'Von der Hoval kommt gerade kein Wert.'];
+  if (h.statusCircuit === 'switched_off') return ['Läuft nicht', `Heizkreis 1 ist ausgeschaltet, es wird keine Wärme angefordert. ${buf}`];
+  if (known && top >= soll) return ['Läuft nicht: Puffer ist warm genug', `${buf} Sie startet wieder, wenn er genug abgekühlt ist.${pv}`];
+  if (known) return ['Läuft nicht: wartet', `${buf} Er ist ${nf(soll - top, 1)} K unter Soll. Vermutlich ist die Einschaltschwelle noch nicht erreicht oder eine Sperrzeit läuft (beides meldet die Hoval nicht direkt).${pv}`];
+  return ['Läuft nicht', `Keine Wärmeanforderung erkennbar.${pv}`];
+}
+
+function runsHTML() {
+  if (!runs || !runs.runs) return '<div class="empty">Lade Starts …</div>';
+  if (!runs.runs.length) return '<div class="empty">Kein Start in den letzten 3 Tagen</div>';
+  return runs.runs.map((r) => `<div class="row"><div class="grow"><div class="t">${dm(r.start)} · ${r.before ? 'vor ' : ''}${hm(r.start)} – ${r.end ? hm(r.end) : 'jetzt'}</div><div class="s">bis ${P(r.max)} Modulation</div></div><span class="val">${durMs((r.end || Date.now()) - r.start)}</span></div>`).join('');
+}
+
 function cycleRow(r, start, end) {
   const W0 = 288; const span = end - start;
   const X = (t) => ((t - start) / span) * W0;
@@ -309,7 +339,9 @@ function viewTech(s) {
   const b = [];
   const h = s.heating; const run = (nv(h.modulation) || 0) > 0;
   const top = nv(h.bufferTop); const bot = nv(h.bufferBottom);
+  const [why, detail] = heatingReason(h);
   b.push(['heat', 'card', `<h2>Heizung<span class="sp"></span><span class="tag">${h.mode === 'cool' ? '❄️ Kühlen' : '🔥 Heizen'}</span></h2>
+    <div class="info" style="margin:0 0 14px;text-align:left"><b style="display:block;margin-bottom:3px">${esc(why)}</b>${esc(detail)}</div>
     <div class="tank"><div class="vessel" style="--top:${tempColor(top, 15, 60, 52) || '#999'};--bot:${tempColor(bot, 15, 60, 52) || '#999'}"><b class="t">${T(top)}</b><b class="b">${T(bot)}</b></div>
     <div class="kv">
       <span>Betrieb</span><b><span class="chip ${run ? (h.mode === 'cool' ? 'cool' : 'warm') : 'mute'}">${run ? 'Läuft ' + P(nv(h.modulation)) : 'Pause'}</span></b>
@@ -321,10 +353,15 @@ function viewTech(s) {
       <span>Rücklauf Erzeuger</span><b class="t"${tapAttr(h.generatorReturn, 'Rücklauf Wärmeerzeuger', '°C')}>${T(nv(h.generatorReturn))}</b>
       <span>Puffer oben</span><b class="t"${tapAttr(h.bufferTop, 'Puffer oben', '°C')}>${T(top)}</b>
       <span>Puffer unten</span><b class="t"${tapAttr(h.bufferBottom, 'Puffer unten', '°C')}>${T(bot)}</b>
+      <span>Puffer Soll</span><b class="t"${tapAttr(h.bufferTarget, 'Puffer Soll', '°C')}>${T(nv(h.bufferTarget))}</b>
+      <span>Wärmeerzeuger</span><b class="t"${tapAttr(h.generator, 'Wärmeerzeuger', '°C')}>${T(nv(h.generator))} <small style="color:var(--muted)">/ ${T(nv(h.generatorTarget))}</small></b>
+      <span>Smart Grid</span><b>${stat(h.smartGrid)}</b>
       <span>Mischer</span><b class="t"${tapAttr(h.mixer, 'Mischer Heizkreis', '%')}>${P(nv(h.mixer))}</b>
       <span>Schaltzyklen gesamt</span><b>${h.switchCycles != null ? nf(h.switchCycles) : '–'}</b>
       <span>Betriebsstunden</span><b>${h.runHours != null ? nf(h.runHours) + ' h' : '–'}</b>
     </div></div>${h.error && h.error !== 'no_error' ? `<div class="info err" style="margin-top:12px">Fehler: ${esc(h.error)}</div>` : ''}`]);
+  b.push(['runs', 'card', `<h2>Letzte Starts Heizung</h2>${runsHTML()}`]);
+  b.push(loadsCard(s));
   s.boilers.forEach((x) => {
     const t = nv(x.temp);
     const ls = x.legionellaStart ? new Date(x.legionellaStart.replace(' ', 'T')).getTime() : null;
@@ -379,13 +416,16 @@ function render() {
 async function loadCycles() {
   try { cycles = await (await fetch('api/cycles')).json(); if (view === 'tech') render(); } catch { /* ignore */ }
 }
+async function loadRuns() {
+  try { runs = await (await fetch('api/heating-runs')).json(); if (view === 'tech') render(); } catch { /* ignore */ }
+}
 async function loadEnergy() {
   if (!S) return;
   const ids = [S.site.pv.id, S.site.grid.id, S.site.home.id];
   try { energySeries = await (await fetch(`api/series?id=${ids.join(',')}&hours=${energyHours}`)).json(); if (view === 'energy') render(); } catch { /* ignore */ }
 }
 function onView() {
-  if (view === 'tech') loadCycles();
+  if (view === 'tech') { loadCycles(); loadRuns(); }
   if (view === 'energy') loadEnergy();
   window.scrollTo(0, 0);
 }
@@ -413,6 +453,6 @@ window.addEventListener('hashchange', () => { view = (location.hash || '#home').
 
 function tick() { $('#clock').textContent = new Date().toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }); }
 tick(); setInterval(tick, 15000);
-setInterval(() => { if (view === 'tech') loadCycles(); if (view === 'energy') loadEnergy(); }, 60000);
+setInterval(() => { if (view === 'tech') { loadCycles(); loadRuns(); } if (view === 'energy') loadEnergy(); }, 60000);
 if (!VIEWS[view]) view = 'home';
 render(); connect(); onView();

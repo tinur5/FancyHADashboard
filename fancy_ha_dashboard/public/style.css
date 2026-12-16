@@ -1,4 +1,5 @@
 :root {
+  --safe-top: env(safe-area-inset-top);
   --bg: #f6efe6; --card: #fffaf3; --card2: #f3e9dc; --ink: #3b2f2a; --muted: #8c7b70; --line: #e6d9c8;
   --shadow: 0 2px 0 rgba(120, 80, 40, .08), 0 8px 20px rgba(120, 80, 40, .10);
   --pv: #f5a524; --grid: #6f8fc0; --batt: #5fb77a; --home: #b9835a;
@@ -19,11 +20,11 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
 body {
   font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  padding: env(safe-area-inset-top) 0 0; min-height: 100dvh;
+  min-height: 100dvh;
 }
 .top {
   position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  padding: calc(var(--safe-top) + 10px) 16px 10px; background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .brand { display: flex; align-items: center; gap: 8px; }
@@ -172,3 +173,6 @@ main { padding: 4px 14px calc(96px + env(safe-area-inset-bottom)); max-width: 98
 .tabs a.on i { filter: none; transform: translateY(-1px) scale(1.12); }
 .empty { color: var(--muted); text-align: center; padding: 14px 0; }
 .err { background: color-mix(in srgb, var(--bad) 16%, var(--card)); color: var(--bad); font-weight: 700; }
+
+/* In Home Assistant (iframe) deckt die HA-Leiste die Notch bereits ab */
+:root.embedded { --safe-top: 0px; }

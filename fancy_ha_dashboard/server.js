@@ -136,6 +136,9 @@ function buildSnapshot() {
       status: str(h.status),
       statusCircuit: str(h.statusCircuit),
       strategy: str(h.strategy),
+      smartGrid: str(h.smartGrid),
+      generator: ref(h.generator),
+      generatorTarget: ref(h.generatorTarget),
       error: str(h.error),
       outdoor: ref(h.outdoor),
       bufferTop: ref(h.bufferTop),
@@ -278,6 +281,26 @@ async function cached(key, ttl, fn) {
   return v;
 }
 
+async function getHeatingRuns() {
+  return cached('heating-runs', 60_000, async () => {
+    const end = Date.now();
+    const start = end - 72 * 3600e3;
+    const id = config.heating.modulation;
+    const rows = (await history([id], start, end))[id] || [];
+    const runs = [];
+    let open = null;
+    for (const r of rows) {
+      const v = parseFloat(r.s);
+      if (!Number.isFinite(v)) continue;
+      if (v > 0 && !open) open = { start: Math.max(r.t, start), end: null, max: v, before: r.t <= start };
+      else if (v > 0) open.max = Math.max(open.max, v);
+      else if (open) { runs.push({ ...open, end: r.t }); open = null; }
+    }
+    if (open) runs.push(open);
+    return { runs: runs.reverse().slice(0, 8) };
+  });
+}
+
 async function getCycles() {
   return cached('cycles', 30_000, async () => {
     const end = Date.now();
@@ -304,6 +327,10 @@ async function getCycles() {
   });
 }
 
+// Modbus-Lesefehler (GoodWe meldet vereinzelt 17 bzw. 210 MW) nicht zeichnen
+const MAX_PLAUSIBLE_W = 100_000;
+const isPower = (id) => /power|leistung/.test(id);
+
 async function getSeries(ids, hours) {
   const key = `series:${ids.join(',')}:${hours}`;
   return cached(key, 30_000, async () => {
@@ -317,6 +344,7 @@ async function getSeries(ids, hours) {
       const rows = (h[id] || []).map((r) => {
         let v = parseFloat(r.s);
         if (r.s === 'on') v = 1; else if (r.s === 'off') v = 0;
+        if (isPower(id) && Math.abs(v) > MAX_PLAUSIBLE_W) v = NaN;
         return { t: r.t, v: Number.isFinite(v) ? v : null };
       });
       const pts = [];
@@ -354,6 +382,10 @@ app.get('/api/state', (req, res) => res.json(buildSnapshot()));
 
 app.get('/api/cycles', async (req, res) => {
   try { res.json(await getCycles()); } catch (e) { res.status(502).json({ error: e.message }); }
+});
+
+app.get('/api/heating-runs', async (req, res) => {
+  try { res.json(await getHeatingRuns()); } catch (e) { res.status(502).json({ error: e.message }); }
 });
 
 app.get('/api/series', async (req, res) => {

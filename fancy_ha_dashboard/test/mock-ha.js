@@ -76,6 +76,9 @@ const server = http.createServer((req, res) => {
     const list = (url.searchParams.get('filter_entity_id') || '').split(',').filter(Boolean);
     const out = list.map((id, k) => {
       const rows = [];
+      if (id === 'sensor.evcc_home_power') {
+        return [[0, '2100'], [0.5, '17110213'], [0.55, '2100']].map(([f, s]) => ({ entity_id: id, state: s, last_changed: new Date(start + f * (end - start)).toISOString() }));
+      }
       const bin = kind(id) === 'bin';
       const mod = id.includes('modulation');
       for (let t = start, i = 0; t < end; i++) {

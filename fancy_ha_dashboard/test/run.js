@@ -22,6 +22,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('Zyklen: 3 Zeilen mit Intervallen', cy.rows.length === 3 && cy.rows.every((r) => r.count > 0));
     const se = await (await fetch(`http://localhost:3133/api/series?id=${st.site.pv.id}&hours=24`)).json();
     check('Zeitreihe PV', (se[st.site.pv.id] || []).length > 50);
+    const hr = await (await fetch('http://localhost:3133/api/heating-runs')).json();
+    check('Letzte Starts der Heizung', hr.runs.length > 0 && hr.runs[0].start > 0 && hr.runs[0].max > 0);
+    const hp = st.site.home.id;
+    const sp = await (await fetch(`http://localhost:3133/api/series?id=${hp}&hours=24`)).json();
+    check('Modbus-Peak wird gefiltert', sp[hp].some((p) => p.v === 2100) && sp[hp].every((p) => p.v === null || p.v < 100000));
     const bad = await fetch('http://localhost:3133/api/series?id=sensor.nicht_erlaubt');
     check('unbekannte Entität wird abgelehnt', bad.status === 400);
   } finally { mock.kill(); srv.kill(); }
